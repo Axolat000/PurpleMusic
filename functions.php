@@ -166,12 +166,4 @@ function optimizeImage($sourcePath, $destinationPath, $mime = null) {
     return true;
 }
 
-function checkRateLimit($action, $limitSeconds) {
-    $key = 'last_' . $action . '_time';
-    if (isset($_SESSION[$key]) && (time() - $_SESSION[$key]) < $limitSeconds) {
-        return false;
-    }
-    $_SESSION[$key] = time();
-    return true;
-}
 

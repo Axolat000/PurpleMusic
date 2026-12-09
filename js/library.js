@@ -90,20 +90,29 @@ function splitArtistNames(str) {
 // artiste si plusieurs figurent dans le champ (voir splitArtistNames() ci-dessus). Les valeurs stockées
 // sont déjà échappées HTML côté serveur (sanitize_text()/htmlspecialchars) -- même convention que
 // safeArtist plus bas dans ce fichier, pas de ré-échappement supplémentaire ici.
+// Argument de chaîne JS sûr dans un attribut on*="..." : littéral JSON (guillemets, antislash
+// échappés) puis échappement d'attribut. Remplace encodeURIComponent (qui laisse passer l'apostrophe)
+// et escapeHTML().replace("'") (dont &#039; est re-décodé par le navigateur dans l'attribut) : les
+// deux permettaient de sortir de la chaîne avec un titre ou un artiste piégé.
+// unescapeHTML() AVANT JSON : décode les anciennes valeurs stockées échappées, sans réouvrir la faille.
+function jsArg(v) {
+    return JSON.stringify(unescapeHTML(String(v ?? ''))).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+}
+
 function artistLinksHTML(rawArtist) {
     const names = splitArtistNames(rawArtist);
     if (names.length <= 1) {
         const n = names[0] || rawArtist || '';
-        return `<span class="artist-link" onclick="event.stopPropagation();showArtistPage(decodeURIComponent('${encodeURIComponent(n)}'))">${escapeHTML(n)}</span>`;
+        return `<span class="artist-link" onclick="event.stopPropagation();showArtistPage(${jsArg(n)})">${escapeHTML(n)}</span>`;
     }
-    return names.map(n => `<span class="artist-link" onclick="event.stopPropagation();showArtistPage(decodeURIComponent('${encodeURIComponent(n)}'))">${escapeHTML(n)}</span>`).join(', ');
+    return names.map(n => `<span class="artist-link" onclick="event.stopPropagation();showArtistPage(${jsArg(n)})">${escapeHTML(n)}</span>`).join(', ');
 }
 
 // Rend le nom d'album d'une piste sous forme de lien cliquable vers showAlbumPage() -- rien n'est rendu
 // si la piste n'a pas d'album renseigné (album optionnel, contrairement à artist).
 function albumLinkHTML(t) {
     if (!t.album) return '';
-    return ` <span style="opacity:0.6;">•</span> <span class="artist-link" onclick="event.stopPropagation();showAlbumPage(decodeURIComponent('${encodeURIComponent(t.album)}'))">${escapeHTML(t.album)}</span>`;
+    return ` <span style="opacity:0.6;">•</span> <span class="artist-link" onclick="event.stopPropagation();showAlbumPage(${jsArg(t.album)})">${escapeHTML(t.album)}</span>`;
 }
 
 // Construit la rangée DOM d'une piste pour une liste triée/paginée (bibliothèque complète, page "Voir
@@ -114,10 +123,6 @@ function buildTrackRowElement(t, onClick) {
     const safeArtist = escapeHTML(t.artist);
     const safeGenre = escapeHTML(t.genre || 'Autre');
     const safeCover = escapeHTML(t.cover);
-    const jsSafeTitle = safeTitle.replace(/'/g, "\\'");
-    const jsSafeArtist = safeArtist.replace(/'/g, "\\'");
-    const jsSafeGenre = safeGenre.replace(/'/g, "\\'");
-    const jsSafeAlbum = escapeHTML(t.album || '').replace(/'/g, "\\'");
 
     // Modifier/Supprimer : réservés au déposant et aux admins, comme avant. Ils
     // passent d'une paire de boutons toujours visibles (deux pilules ✎/✕ sur
@@ -127,7 +132,7 @@ function buildTrackRowElement(t, onClick) {
     if (t.uploader_id == CURRENT_USER_ID || IS_ADMIN) {
         editButtons = `
             <button type="button" class="track-row-btn" aria-label="${escapeHTML(T('btn_edit'))}" title="${escapeHTML(T('btn_edit'))}"
-                    onclick="openEditTrackModal(${t.id}, '${jsSafeTitle}', '${jsSafeArtist}', '${jsSafeGenre}', '${jsSafeAlbum}')">
+                    onclick="openEditTrackModal(${Number(t.id)}, ${jsArg(t.title)}, ${jsArg(t.artist)}, ${jsArg(t.genre || 'Autre')}, ${jsArg(t.album)})">
                 <svg class="ico ico-sm"><use href="#ico-edit"></use></svg>
             </button>
             <button type="button" class="track-row-btn danger" aria-label="${escapeHTML(T('btn_delete_short'))}" title="${escapeHTML(T('btn_delete_short'))}"
@@ -386,9 +391,17 @@ function showAlbumPage(name, pushState = true) {
     });
     const artistsEl = document.getElementById('album-page-artists');
     if (artistsEl) {
-        artistsEl.innerHTML = [...artistMap.values()]
-            .map(n => `<span class="artist-link" onclick="showArtistPage('${n.replace(/'/g, "\\'")}')">${n}</span>`)
-            .join(', ');
+        // Construit en DOM : le nom d'artiste est saisi librement à l'upload, l'injecter
+        // dans innerHTML/onclick permettait d'exécuter du script chez chaque visiteur.
+        artistsEl.textContent = '';
+        [...artistMap.values()].forEach((n, i) => {
+            if (i > 0) artistsEl.append(', ');
+            const link = document.createElement('span');
+            link.className = 'artist-link';
+            link.textContent = n;
+            link.onclick = () => showArtistPage(n);
+            artistsEl.append(link);
+        });
     }
 
     const heroCover = 'covers/' + (tracks.length ? (tracks[0].cover || 'default.png') : 'default.png');

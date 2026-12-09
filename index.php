@@ -167,6 +167,11 @@ try {
     // like_count : public. is_liked : propre à l'utilisateur connecté (contrairement à api.php?action=list,
     // qui reste anonyme -- ici la session PHP donne déjà l'identité, pas besoin d'un endpoint séparé
     // comme my_likes côté Android).
+    //
+    // Rien pour un visiteur non connecté : la page de connexion embarquait toute la bibliothèque
+    // (paroles, pseudos des uploaders, playlists publiques) dans son HTML.
+    $all_tracks = $all_playlists = [];
+    if ($user_id) {
     $tracksStmt = $db->prepare(
         "SELECT tracks.*, users.username as uploader_name,
                 (SELECT COUNT(*) FROM likes WHERE likes.track_id = tracks.id) as like_count,
@@ -185,6 +190,7 @@ try {
         $playlistsStmt->execute([$user_id, $user_id]);
         $all_playlists = $playlistsStmt->fetchAll(PDO::FETCH_ASSOC);
     }
+    } // $user_id
 
     // Le jeton de partage est un secret que SEUL le proprietaire doit pouvoir
     // rediffuser. Sans ce filtre, il partirait dans le HTML de tous les comptes qui
