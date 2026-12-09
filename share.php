@@ -108,7 +108,7 @@ try {
         .share-head { display: flex; align-items: center; gap: var(--space-6); margin-bottom: var(--space-8); flex-wrap: wrap; }
         .share-cover { width: 148px; height: 148px; border-radius: var(--radius-lg); object-fit: cover; box-shadow: var(--elev-2, 0 20px 50px rgba(0,0,0,0.4)); flex-shrink: 0; }
         .share-meta { min-width: 0; }
-        .share-kind { font-size: var(--text-sm); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-muted); font-weight: var(--weight-bold); }
+        .share-kind { font-size: var(--text-sm); color: var(--text-muted); font-weight: var(--weight-bold); }
         .share-title { font-size: var(--text-2xl); font-weight: 800; margin: var(--space-2) 0; overflow-wrap: anywhere; }
         .share-sub { color: var(--text-muted); font-size: var(--text-sm); }
         .share-row { display: grid; grid-template-columns: 34px 44px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); cursor: pointer; }

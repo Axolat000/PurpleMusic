@@ -664,40 +664,65 @@ function openContextMenu(event, items) {
     menu.style.top = '-9999px';
     document.body.appendChild(menu);
     const rect = menu.getBoundingClientRect();
-    const x = Math.min(event.clientX, window.innerWidth - rect.width - 8);
-    const y = Math.min(event.clientY, window.innerHeight - rect.height - 8);
+    let cx = event.clientX, cy = event.clientY;
+    // Bouton ⋮ activé au clavier : pas de coordonnées de souris, on part du bouton.
+    const anchor = !cx && !cy && event.target && event.target.closest ? event.target.closest('button') : null;
+    if (anchor) { const r = anchor.getBoundingClientRect(); cx = r.right; cy = r.bottom; }
+    const x = Math.min(cx, window.innerWidth - rect.width - 8);
+    const y = Math.min(cy, window.innerHeight - rect.height - 8);
     menu.style.left = Math.max(8, x) + 'px';
     menu.style.top = Math.max(8, y) + 'px';
     _contextMenuEl = menu;
 }
 
 function openTrackContextMenu(event, trackId) {
+    event.stopPropagation();
     const t = findTrackById(trackId);
     if (!t) return;
+    // Coordonnées copiées : le sous-menu « Ajouter à une playlist » s'ouvre au même
+    // endroit, après la fermeture de ce menu.
+    const pos = { clientX: event.clientX, clientY: event.clientY };
     const items = [
         { icon: 'ico-play', label: T('ctx_play'), action: () => playTrackById(t.id) },
         { icon: 'ico-play-next', label: T('ctx_play_next'), action: () => playNextInQueue(t.id) },
         { icon: 'ico-queue-add', label: T('ctx_add_queue'), action: () => addToQueue(t.id) },
-        { icon: 'ico-cast', label: T('ctx_start_radio'), action: () => startRadio(t.id) },
-        { separator: true },
-        { icon: 'ico-artist', label: T('ctx_go_artist'), action: () => showArtistPage(splitArtistNames(t.artist)[0] || t.artist) },
+        { icon: 'ico-playlist-add', label: T('ctx_add_playlist'), action: () => openAddToPlaylistMenu(pos, t.id) },
     ];
+    const ui = Alpine.store('ui');
+    const pd = ui.section === 'playlist-detail' && ui.playlistDetail;
+    if (pd && pd.canEditContent && pd.tracks.some(x => x.id == t.id)) {
+        items.push({ icon: 'ico-close', label: T('pl_remove_track'), action: () => removeTrackFromPlaylistDetail(t.id) });
+    }
+    items.push({ icon: 'ico-cast', label: T('ctx_start_radio'), action: () => startRadio(t.id) });
+    items.push({ separator: true });
+    items.push({ icon: 'ico-artist', label: T('ctx_go_artist'), action: () => showArtistPage(splitArtistNames(t.artist)[0] || t.artist) });
     // L'entrée Album n'a de sens que si la piste en a un.
     if ((t.album || '').trim()) {
         items.push({ icon: 'ico-album', label: T('ctx_go_album'), action: () => showAlbumPage(t.album) });
     }
-    items.push({ separator: true });
     items.push({ icon: 'ico-share', label: T('ctx_copy_link'), action: () => copyTrackLink(t.id) });
+    // Modifier/Supprimer : réservés au déposant et aux admins, le serveur vérifie de toute façon.
+    if (t.uploader_id == CURRENT_USER_ID || IS_ADMIN) {
+        items.push({ separator: true });
+        items.push({ icon: 'ico-edit', label: T('btn_edit'), action: () => openEditTrackModal(t.id, unescapeHTML(t.title), unescapeHTML(t.artist), unescapeHTML(t.genre || 'Autre'), unescapeHTML(t.album || '')) });
+        items.push({ icon: 'ico-trash', label: T('btn_delete_short'), danger: true, action: () => confirmPostAction(T('confirm_delete_generic'), 'delete_track', { track_id: t.id }) });
+    }
     openContextMenu(event, items);
 }
 
 function openPlaylistContextMenu(event, playlist) {
-    openContextMenu(event, [
-        { icon: 'ico-play', label: T('ctx_play'), action: () => { const s = playlist.song_ids || (typeof ALL_PLAYLISTS_DATA !== 'undefined' ? (ALL_PLAYLISTS_DATA.find(p => p.id == playlist.id) || {}).song_ids : ''); playPlaylist(s || '', playlist.id); } },
-        { icon: 'ico-library', label: T('home_see_all'), action: () => openPlaylistDetail(playlist.id) },
+    event.stopPropagation();
+    const p = playlistById(playlist.id) || playlist;
+    const items = [
+        { icon: 'ico-play', label: T('ctx_play'), action: () => playPlaylist(p.song_ids || '', p.id) },
+        { icon: 'ico-library', label: T('home_see_all'), action: () => openPlaylistDetail(p.id) },
         { separator: true },
-        { icon: 'ico-share', label: T('ctx_copy_link'), action: () => copyPlaylistLink(playlist.id) },
-    ]);
+        { icon: 'ico-share', label: T('ctx_copy_link'), action: () => copyPlaylistLink(p.id) },
+    ];
+    if (p.creator_id == CURRENT_USER_ID || IS_ADMIN) {
+        items.push({ icon: 'ico-trash', label: T('btn_delete_short'), danger: true, action: () => deletePlaylist(p.id) });
+    }
+    openContextMenu(event, items);
 }
 
 // navigator.clipboard n'existe qu'en contexte sécurisé (HTTPS ou localhost) :

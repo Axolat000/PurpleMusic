@@ -7,6 +7,11 @@ document.addEventListener('alpine:init', () => {
         section: 'accueil',
         searchTerm: '',
         playlistDetail: null,
+        // Playlists visibles par le compte, rendues par Alpine : créer, renommer, changer la
+        // visibilité ou ajouter un titre se voit tout de suite, sans recharger la page. Toute
+        // modification passe par ce tableau (via playlistById()) pour rester réactive.
+        playlists: (typeof ALL_PLAYLISTS_DATA !== 'undefined') ? ALL_PLAYLISTS_DATA : [],
+        libraryTab: 'mine', // 'mine' | 'shared' | 'discover'
         // Renommage sur place du titre d'une playlist (voir startPlaylistTitleEdit()
         // dans player-ui.js). Le brouillon est séparé du nom affiché : annuler avec
         // Échap doit restaurer l'ancien nom, ce qu'un x-model direct sur
@@ -186,9 +191,8 @@ document.addEventListener('alpine:init', () => {
                 .filter(Boolean)
                 .slice(0, 12);
 
-            if (typeof ALL_PLAYLISTS_DATA !== 'undefined') {
-                this.playlistsPreview = ALL_PLAYLISTS_DATA.slice(0, 12);
-            }
+            // Les siennes d'abord : la rangée de l'accueil sert à y revenir vite.
+            this.playlistsPreview = [...libraryPlaylists('mine'), ...libraryPlaylists('shared'), ...libraryPlaylists('discover')].slice(0, 12);
         },
 
         setGenreFilter(genre) {

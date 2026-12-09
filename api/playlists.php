@@ -54,6 +54,7 @@ switch ($action) {
         if($curr && ($needsOwner ? $isOwner : $canEditContent)) {
             if ($mode === 'delete') {
                 $db->prepare("DELETE FROM playlists WHERE id=?")->execute([$pid]);
+                $db->prepare("DELETE FROM playlist_collaborators WHERE playlist_id = ?")->execute([$pid]);
             } elseif ($mode === 'rename') {
                 $newName = sanitize_text($_POST['new_name'] ?? 'Playlist', 100);
                 $db->prepare("UPDATE playlists SET name=? WHERE id=?")->execute([$newName, $pid]);
@@ -95,6 +96,7 @@ switch ($action) {
             $safeCoverFile = basename((string) $pl['cover']);
             if (!empty($safeCoverFile) && file_exists($coverDir . '/' . $safeCoverFile)) unlink($coverDir . '/' . $safeCoverFile);
             $db->prepare("DELETE FROM playlists WHERE id = ?")->execute([$pid]);
+            $db->prepare("DELETE FROM playlist_collaborators WHERE playlist_id = ?")->execute([$pid]);
             echo json_encode(['status' => 'success']);
         } else echo json_encode(["status" => "error", "message" => "Interdit : Vous n'avez pas les droits sur cette playlist"]);
         break;
@@ -141,8 +143,10 @@ switch ($action) {
             $db->prepare("UPDATE playlists SET name = ?, song_ids = ?, cover = ?, is_private = ? WHERE id = ?")->execute([$playlistName, $songIds, $coverName, $isPrivate, $playlistId]);
         } else {
             $db->prepare("INSERT INTO playlists (name, creator_id, song_ids, cover, is_private) VALUES (?, ?, ?, ?, ?)")->execute([$playlistName, $auth['id'], $songIds, $coverName, $isPrivate]);
+            $playlistId = (int) $db->lastInsertId();
         }
-        echo json_encode(['status' => 'success']);
+        // L'id permet au client d'ajouter la nouvelle playlist à sa liste sans recharger la page.
+        echo json_encode(['status' => 'success', 'playlist_id' => (int) $playlistId]);
         break;
 
     case 'get_playlist_tracks':
@@ -228,6 +232,35 @@ switch ($action) {
         $next = empty($curr['is_private']) ? 1 : 0;
         $db->prepare("UPDATE playlists SET is_private = ? WHERE id = ?")->execute([$next, $pid]);
         echo json_encode(['status' => 'success', 'is_private' => $next]);
+        break;
+
+    // Visibilité en trois états, comme sur YT Music. Les deux colonnes existantes
+    // suffisent, sans migration :
+    //   public  = is_private 0, lien actif (listée pour tous les membres)
+    //   link    = is_private 1, lien actif (non listée, lisible par qui a le lien)
+    //   private = is_private 1, lien supprimé (les liens déjà envoyés cessent de marcher)
+    // playlist_toggle_visibility et playlist_share restent pour les clients existants.
+    case 'playlist_visibility':
+        $auth = authenticate_api_user($db);
+        if (!$auth) { echo json_encode(["status" => "error", "message" => "Accès refusé."]); exit; }
+
+        $pid = filter_var($_POST['playlist_id'] ?? 0, FILTER_VALIDATE_INT);
+        $visibility = (string) ($_POST['visibility'] ?? '');
+        if (!$pid || $pid <= 0 || !in_array($visibility, ['public', 'link', 'private'], true)) {
+            echo json_encode(["status" => "error", "message" => "Paramètres invalides."]); exit;
+        }
+
+        $stmt = $db->prepare("SELECT creator_id, share_token FROM playlists WHERE id = ?");
+        $stmt->execute([$pid]);
+        $pl = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$pl || !($auth['is_admin'] || (int) $pl['creator_id'] === (int) $auth['id'])) {
+            echo json_encode(["status" => "error", "message" => "Interdit : Vous n'avez pas les droits sur cette playlist"]); exit;
+        }
+
+        $isPrivate = $visibility === 'public' ? 0 : 1;
+        $token = $visibility === 'private' ? null : ($pl['share_token'] ?: bin2hex(random_bytes(16)));
+        $db->prepare("UPDATE playlists SET is_private = ?, share_token = ? WHERE id = ?")->execute([$isPrivate, $token, $pid]);
+        echo json_encode(['status' => 'success', 'is_private' => $isPrivate, 'token' => $token]);
         break;
 
 

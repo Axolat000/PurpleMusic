@@ -33,7 +33,7 @@
    le commentaire équivalent sur .fp-visualizer-canvas plus haut pour le détail. */
 .dfp-visualizer-canvas { position: absolute; inset: 0; margin: auto; width: calc(100% - 80px); aspect-ratio: 1/1; max-height: calc(100% - 80px); border-radius: 20px; background: transparent; display: block; pointer-events: none; }
 .dfp-info-col { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 40px 56px 40px 10px; box-sizing: border-box; }
-.dfp-eyebrow { font-size: 0.78em; letter-spacing: 1.5px; color: var(--text-muted); font-weight: 700; text-transform: uppercase; }
+.dfp-eyebrow { font-size: 0.78em; color: var(--text-muted); font-weight: 700; }
 .dfp-title { font-size: 2em; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -12px; }
 .dfp-artist { font-size: 1.15em; color: var(--accent); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -14px; }
 .dfp-controls { display: flex; align-items: center; gap: 14px; }
@@ -46,7 +46,7 @@
    partagé avec la mini-barre (voir plus haut, section volume). */
 .dfp-secondary-actions { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
 .dfp-secondary-actions .vol-hover-zone { margin-left: 2px; }
-.dfp-action-btn { display: flex; align-items: center; gap: 8px; background: var(--tint-2); border: none; color: var(--fg-mid); padding: 11px 20px; border-radius: 999px; font-weight: 700; font-size: 0.8em; letter-spacing: 0.5px; text-transform: uppercase; cursor: pointer; transition: background 0.2s, color 0.2s; }
+.dfp-action-btn { display: flex; align-items: center; gap: 8px; background: var(--tint-2); border: none; color: var(--fg-mid); padding: 11px 20px; border-radius: 999px; font-weight: 700; font-size: 0.8em; cursor: pointer; transition: background 0.2s, color 0.2s; }
 .dfp-action-btn svg { width: 16px; height: 16px; fill: currentColor; }
 .dfp-action-btn:hover { background: var(--tint-4); color: var(--player-fg); }
 .dfp-action-btn.active { background: var(--primary); color: #fff; }

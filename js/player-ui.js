@@ -597,17 +597,16 @@ async function playPlaylist(ids, pId = null) {
 
 // --- LECTURE DEPUIS LA VUE DÉTAIL D'UNE PLAYLIST (pas de lecture auto à l'ouverture) ---
 async function openPlaylistDetail(id) {
-    if (!window.Alpine || typeof ALL_PLAYLISTS_DATA === 'undefined') return;
+    if (!window.Alpine) return;
     const store = Alpine.store('ui');
-    const playlist = ALL_PLAYLISTS_DATA.find(p => p.id == id);
+    const playlist = playlistById(id);
     if (!playlist) return;
 
     const canEdit = (playlist.creator_id == CURRENT_USER_ID) || IS_ADMIN;
     // Deux droits distincts : canEdit = disposer de la playlist (renommer, supprimer,
     // partager, inviter), canEditContent = modifier la liste des morceaux. Un
     // collaborateur a le second sans le premier.
-    const isCollaborator = typeof MY_COLLAB_PLAYLISTS !== 'undefined' && MY_COLLAB_PLAYLISTS.includes(Number(playlist.id));
-    const canEditContent = canEdit || isCollaborator;
+    const canEditContent = canEdit || isCollabPlaylist(playlist);
     store.playlistDetail = {
         id: playlist.id,
         name: playlist.name,
@@ -615,9 +614,11 @@ async function openPlaylistDetail(id) {
         creator_id: playlist.creator_id,
         song_ids: playlist.song_ids,
         cover: playlist.cover,
+        covers: playlistCovers(playlist),
         // Present uniquement pour ses propres playlists : index.php le met a null
         // pour celles des autres (voir le commentaire la-bas).
         share_token: playlist.share_token || null,
+        visibility: playlistVisibility(playlist),
         canEdit: canEdit,
         canEditContent: canEditContent,
         tracks: [],
@@ -674,16 +675,21 @@ function renderPlaylistDetailTracks(loading) {
     }
 
     if (!pd.tracks.length) {
-        container.innerHTML = emptyStateHTML('ico-music-off', T('empty_queue_title'), T('empty_queue_hint'));
+        container.innerHTML = emptyStateHTML('ico-playlist', T('playlist_empty'), pd.canEditContent ? T('pl_empty_hint') : '');
         return;
     }
 
     const frag = document.createDocumentFragment();
     pd.tracks.forEach((t, i) => {
         const row = buildTrackRowElement(t, () => playTrackInPlaylistDetail(t.id));
-        row.classList.add('fade-in-row');
-        row.style.setProperty('--i', Math.min(i, 24));
         if (pd.canEditContent) {
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.className = 'track-row-btn';
+            rm.title = rm.ariaLabel = T('pl_remove_track');
+            rm.innerHTML = '<svg class="ico ico-sm" aria-hidden="true"><use href="#ico-close"></use></svg>';
+            rm.onclick = () => removeTrackFromPlaylistDetail(t.id);
+            row.querySelector('.track-row-actions').appendChild(rm);
             row.draggable = true;
             row.dataset.plIndex = String(i);
             // Poignée insérée en tête de ligne : signale que la ligne est
@@ -761,7 +767,7 @@ async function movePlaylistTrack(from, to) {
         if (data.status !== 'success') throw new Error(data.message || 'reorder failed');
         // Le cache client sert à rouvrir la playlist sans requête : sans cette
         // mise à jour, revenir dessus réafficherait l'ancien ordre.
-        const cached = ALL_PLAYLISTS_DATA.find(p => p.id == pd.id);
+        const cached = playlistById(pd.id);
         if (cached) cached.song_ids = newIds;
         store.showToast(T('toast_queue_reordered'), 'success');
     } catch (e) {
@@ -822,7 +828,7 @@ async function savePlaylistTitleInline() {
         const res = await fetch('api.php?action=playlist_mod', { method: 'POST', body: fd });
         const data = await res.json();
         if (data.status !== 'success') throw new Error(data.message);
-        const cached = ALL_PLAYLISTS_DATA.find(p => p.id == pd.id);
+        const cached = playlistById(pd.id);
         if (cached) cached.name = name;
         // Le nouveau nom est déjà visible dans le titre : le toast confirme que
         // l'enregistrement serveur a bien eu lieu, d'où le nom repris en message.
@@ -844,24 +850,201 @@ function shufflePlaylistDetail() {
     loadTrack(true);
 }
 
-// Bascule public/privé depuis la carte de playlist, sans passer par la modale
-// d'édition complète.
-async function togglePlaylistVisibility(playlistId, event) {
-    if (event) event.stopPropagation();
+// =============================================================================
+// BIBLIOTHÈQUE DE PLAYLISTS
+// =============================================================================
+// Toutes les lectures et écritures passent par Alpine.store('ui').playlists, pour
+// que la page Playlists, l'accueil et le détail se mettent à jour sans rechargement.
+
+function playlistById(id) {
+    return window.Alpine ? Alpine.store('ui').playlists.find(p => p.id == id) : null;
+}
+
+function isMyPlaylist(p) { return p.creator_id == CURRENT_USER_ID; }
+
+function isCollabPlaylist(p) {
+    return typeof MY_COLLAB_PLAYLISTS !== 'undefined' && MY_COLLAB_PLAYLISTS.includes(Number(p.id));
+}
+
+// Mes playlists / partagées avec moi (je peux en modifier le contenu) / publiques des autres.
+// Un admin voit aussi en base les playlists privées des autres : elles ne sont listées nulle part.
+function libraryPlaylists(tab) {
+    const all = window.Alpine ? Alpine.store('ui').playlists : [];
+    if (tab === 'mine') return all.filter(isMyPlaylist);
+    if (tab === 'shared') return all.filter(p => !isMyPlaylist(p) && isCollabPlaylist(p));
+    return all.filter(p => !isMyPlaylist(p) && !isCollabPlaylist(p) && !(parseInt(p.is_private) || 0));
+}
+
+// share_token n'est connu que pour ses propres playlists (null pour les autres).
+function playlistVisibility(p) {
+    if (!(parseInt(p.is_private) || 0)) return 'public';
+    return p.share_token ? 'link' : 'private';
+}
+
+const VISIBILITY_ICON = { public: 'ico-globe', link: 'ico-link', private: 'ico-lock' };
+
+// Pochette : l'image de la playlist, sinon une mosaïque des 4 premiers titres, sinon
+// la pochette du premier. Tableau vide = pas d'image (le gabarit affiche une icône).
+function playlistCovers(p) {
+    if (p.cover) return ['covers/' + p.cover];
+    const covers = [];
+    for (const id of String(p.song_ids || '').split(',')) {
+        const t = id && findTrackById(id);
+        if (t && t.cover) covers.push('covers/' + t.cover);
+        if (covers.length === 4) break;
+    }
+    return covers.length >= 4 ? covers : covers.slice(0, 1);
+}
+
+function playlistTrackCount(p) {
+    return String(p.song_ids || '').split(',').filter(Boolean).length;
+}
+
+// Playlists où le compte peut ajouter un titre : les siennes et celles où il est invité.
+function writablePlaylists() {
+    return [...libraryPlaylists('mine'), ...libraryPlaylists('shared')];
+}
+
+// Sous-menu « Ajouter à une playlist » : rouvert au même endroit que le menu d'origine.
+function openAddToPlaylistMenu(pos, trackId) {
+    const items = writablePlaylists().map(p => ({
+        icon: 'ico-playlist', label: p.name, action: () => addTrackToPlaylist(p.id, trackId),
+    }));
+    if (items.length) items.push({ separator: true });
+    items.push({ icon: 'ico-plus', label: T('playlist_new_title'), action: () => createPlaylist(trackId) });
+    // Différé : le clic qui a choisi l'entrée remonte encore jusqu'au document, dont
+    // l'écouteur fermerait aussitôt ce nouveau menu.
+    setTimeout(() => openContextMenu(pos, items), 0);
+}
+
+async function playlistModPost(playlistId, mode, trackId) {
+    const fd = new FormData();
+    fd.append('csrf_token', CSRF_TOKEN);
+    fd.append('playlist_id', playlistId);
+    fd.append('mode', mode);
+    fd.append('track_id', trackId);
+    const res = await fetch('api.php?action=playlist_mod', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.status !== 'success') throw new Error(data.message || 'playlist_mod');
+}
+
+async function addTrackToPlaylist(playlistId, trackId) {
+    const store = Alpine.store('ui');
+    const p = playlistById(playlistId);
+    if (!p) return;
+    const ids = String(p.song_ids || '').split(',').filter(Boolean);
+    if (ids.includes(String(trackId))) { store.showToast(T('pl_already', { name: p.name })); return; }
+    try {
+        await playlistModPost(playlistId, 'add', trackId);
+        p.song_ids = [...ids, String(trackId)].join(',');
+        store.showToast(T('pl_added', { name: p.name }), 'success');
+        if (store.playlistDetail && store.playlistDetail.id == playlistId) openPlaylistDetail(playlistId);
+    } catch (e) {
+        store.showToast(T('err_action_failed'), 'error');
+    }
+}
+
+async function removeTrackFromPlaylistDetail(trackId) {
+    const store = Alpine.store('ui');
+    const pd = store.playlistDetail;
+    if (!pd || !pd.canEditContent) return;
+    try {
+        await playlistModPost(pd.id, 'remove', trackId);
+        pd.tracks = pd.tracks.filter(t => t.id != trackId);
+        pd.song_ids = pd.tracks.map(t => t.id).join(',');
+        const p = playlistById(pd.id);
+        if (p) p.song_ids = String(p.song_ids || '').split(',').filter(id => id && id != trackId).join(',');
+        renderPlaylistDetailTracks(false);
+        store.showToast(T('pl_removed', { name: pd.name }), 'success');
+    } catch (e) {
+        store.showToast(T('err_action_failed'), 'error');
+    }
+}
+
+// Nouvelle playlist : on ne demande que le nom (privée par défaut, comme sur YT Music) ;
+// le reste se règle ensuite depuis la playlist. Avec trackId, le titre y est ajouté d'emblée.
+function createPlaylist(trackId = null) {
+    const store = Alpine.store('ui');
+    store.promptAction(T('playlist_new_title'), '', async (name) => {
+        try {
+            const fd = new FormData();
+            fd.append('csrf_token', CSRF_TOKEN);
+            fd.append('playlist_name', name);
+            fd.append('is_private', '1');
+            if (trackId) fd.append('selected_songs[]', trackId);
+            const res = await fetch('api.php?action=playlist_save', { method: 'POST', body: fd });
+            const data = await res.json();
+            if (data.status !== 'success' || !data.playlist_id) throw new Error(data.message);
+            store.playlists.push({
+                id: data.playlist_id, name, creator_id: CURRENT_USER_ID, username: CURRENT_USERNAME,
+                song_ids: trackId ? String(trackId) : '', cover: null, is_private: 1, share_token: null,
+            });
+            store.showToast(T('pl_created', { name }), 'success');
+            if (!trackId) openPlaylistDetail(data.playlist_id);
+        } catch (e) {
+            store.showToast(T('err_action_failed'), 'error');
+        }
+    });
+}
+
+async function setPlaylistVisibility(visibility) {
+    const store = Alpine.store('ui');
+    const pd = store.playlistDetail;
+    if (!pd || !pd.canEdit) return;
+    if (pd.visibility === visibility && (visibility === 'private' || pd.share_token)) return;
     try {
         const fd = new FormData();
         fd.append('csrf_token', CSRF_TOKEN);
-        fd.append('playlist_id', playlistId);
-        const res = await fetch('api.php?action=playlist_toggle_visibility', { method: 'POST', body: fd });
+        fd.append('playlist_id', pd.id);
+        fd.append('visibility', visibility);
+        const res = await fetch('api.php?action=playlist_visibility', { method: 'POST', body: fd });
         const data = await res.json();
         if (data.status !== 'success') throw new Error(data.message);
-        // Rechargement : la playlist change de section (Publiques <-> Mes privées),
-        // toutes deux rendues côté PHP — les déplacer côté client dupliquerait
-        // cette logique de répartition.
-        window.location.reload();
+        pd.share_token = data.token;
+        pd.visibility = visibility;
+        const p = playlistById(pd.id);
+        if (p) { p.is_private = data.is_private; p.share_token = data.token; }
+        store.showToast(T('vis_saved', { v: T('vis_' + visibility) }), 'success');
     } catch (e) {
-        if (window.Alpine) Alpine.store('ui').showToast(T('err_action_failed'), 'error');
+        store.showToast(T('err_action_failed'), 'error');
     }
+}
+
+// Lien public (share.php) : lisible sans compte, contrairement au lien interne ?page=…
+function playlistShareUrl(token) {
+    return location.href.split('?')[0].replace(/[^/]*$/, '') + 'share.php?t=' + token;
+}
+
+function deletePlaylist(id) {
+    const store = Alpine.store('ui');
+    store.confirmAction(T('confirm_delete_playlist'), async () => {
+        try {
+            const fd = new FormData();
+            fd.append('csrf_token', CSRF_TOKEN);
+            fd.append('playlist_id', id);
+            const res = await fetch('api.php?action=delete_playlist', { method: 'POST', body: fd });
+            const data = await res.json();
+            if (data.status !== 'success') throw new Error(data.message);
+            store.playlists = store.playlists.filter(p => p.id != id);
+            if (store.section === 'playlist-detail') showSection('playlists');
+        } catch (e) {
+            store.showToast(T('err_action_failed'), 'error');
+        }
+    });
+}
+
+// Menu ⋮ du détail : les actions rares, pour que la rangée de boutons tienne sur une ligne.
+function openPlaylistDetailMenu(event) {
+    const pd = Alpine.store('ui').playlistDetail;
+    if (!pd) return;
+    const items = [{ icon: 'ico-share', label: T('ctx_copy_link'), action: () => copyPlaylistLink(pd.id) }];
+    if (pd.canEdit) {
+        items.push({ icon: 'ico-artist', label: T('playlist_collab'), action: () => openPlaylistCollab() });
+        items.push({ icon: 'ico-edit', label: T('btn_edit'), action: () => editPlaylistFromDetail() });
+        items.push({ separator: true });
+        items.push({ icon: 'ico-trash', label: T('btn_delete_short'), danger: true, action: () => deletePlaylist(pd.id) });
+    }
+    openContextMenu(event, items);
 }
 
 function playAllInPlaylistDetail() {
@@ -890,7 +1073,6 @@ function backToPlaylists() {
 function editPlaylistFromDetail() {
     if (!window.Alpine) return;
     const pd = Alpine.store('ui').playlistDetail;
-    if (!pd || typeof ALL_PLAYLISTS_DATA === 'undefined') return;
-    const playlist = ALL_PLAYLISTS_DATA.find(p => p.id == pd.id);
+    const playlist = pd && playlistById(pd.id);
     if (playlist) openEditModal(playlist);
 }

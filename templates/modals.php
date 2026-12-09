@@ -266,31 +266,46 @@
         </div>
     </div>
 
-    <?php /* Lien de partage d'une playlist. La modale montre le lien EN CLAIR et
-             previent de sa portee : c'est le seul endroit de l'app ou l'on rend
-             quelque chose lisible sans compte, ca doit etre dit avant le clic, pas
-             apres. */ ?>
+    <?php /* Partage d'une playlist : la visibilité en trois choix, chacun avec sa
+             conséquence en une phrase, puis le lien quand il existe. C'est le seul
+             endroit de l'app qui rend quelque chose lisible sans compte : ça se dit
+             avant le clic. */ ?>
     <div id="playlistShareModal" class="modal" x-show="$store.ui.activeModal === 'playlistShareModal'" x-transition.opacity.duration.200ms x-cloak
          @click.self="$store.ui.closeModal('playlistShareModal')" @keydown.escape.window="$store.ui.closeModal('playlistShareModal')">
-        <div class="modal-content" x-show="$store.ui.activeModal === 'playlistShareModal'" x-transition.duration.200ms style="max-width:520px;" x-data="playlistShareForm">
+        <div class="modal-content" x-show="$store.ui.activeModal === 'playlistShareModal'" x-transition.duration.200ms style="max-width:520px;">
             <h2 style="margin-top:0;"><?php echo t('playlist_share_title'); ?></h2>
-            <p style="color:var(--text-muted); font-size:0.9em;"><?php echo t('playlist_share_intro'); ?></p>
-
-            <template x-if="link">
+            <template x-if="$store.ui.playlistDetail">
                 <div>
-                    <input type="text" readonly :value="link" @focus="$event.target.select()" class="share-link-input">
-                    <div style="display:flex; gap:12px; margin-top:14px;">
-                        <button type="button" class="btn btn-primary" style="flex:1; justify-content:center;" @click="copy()"><?php echo t('btn_copy'); ?></button>
-                        <button type="button" class="btn btn-danger" style="flex:1; justify-content:center;" @click="revoke()"><?php echo t('playlist_share_revoke'); ?></button>
+                    <div class="vis-options" role="radiogroup" aria-label="<?php echo htmlspecialchars(t('playlist_share_title')); ?>">
+                        <?php foreach (['public', 'link', 'private'] as $v): ?>
+                            <label class="vis-option" :class="{ active: $store.ui.playlistDetail.visibility === '<?php echo $v; ?>' }">
+                                <input type="radio" name="pl-visibility" value="<?php echo $v; ?>"
+                                       :checked="$store.ui.playlistDetail.visibility === '<?php echo $v; ?>'"
+                                       @change="setPlaylistVisibility('<?php echo $v; ?>')">
+                                <svg class="ico" aria-hidden="true"><use href="#<?php echo ['public' => 'ico-globe', 'link' => 'ico-link', 'private' => 'ico-lock'][$v]; ?>"></use></svg>
+                                <span class="vis-option-text">
+                                    <span class="vis-option-label"><?php echo t('vis_' . $v); ?></span>
+                                    <span class="vis-option-hint"><?php echo t('vis_' . $v . '_hint'); ?></span>
+                                </span>
+                            </label>
+                        <?php endforeach; ?>
                     </div>
+
+                    <template x-if="$store.ui.playlistDetail.share_token">
+                        <div class="share-link-row">
+                            <input type="text" readonly class="share-link-input"
+                                   :value="playlistShareUrl($store.ui.playlistDetail.share_token)" @focus="$event.target.select()">
+                            <button type="button" class="btn btn-primary" @click="copyToClipboard(playlistShareUrl($store.ui.playlistDetail.share_token))"><?php echo t('pl_copy_link'); ?></button>
+                        </div>
+                    </template>
+                    <?php /* Playlist publique d'avant cette version : pas encore de lien. */ ?>
+                    <template x-if="!$store.ui.playlistDetail.share_token && $store.ui.playlistDetail.visibility === 'public'">
+                        <button type="button" class="btn btn-outline share-link-row" @click="setPlaylistVisibility('public')"><?php echo t('playlist_share_create'); ?></button>
+                    </template>
                 </div>
             </template>
 
-            <template x-if="!link">
-                <button type="button" class="btn btn-primary" style="width:100%; justify-content:center;" :disabled="busy" @click="create()"><?php echo t('playlist_share_create'); ?></button>
-            </template>
-
-            <button type="button" class="btn btn-outline" style="width:100%; justify-content:center; margin-top:12px;" @click="$store.ui.closeModal('playlistShareModal')"><?php echo t('btn_close'); ?></button>
+            <button type="button" class="btn btn-outline" style="width:100%; justify-content:center; margin-top:16px;" @click="$store.ui.closeModal('playlistShareModal')"><?php echo t('btn_close'); ?></button>
         </div>
     </div>
 
@@ -407,13 +422,12 @@ docker stop purplemusic && docker rm purplemusic</code>
             <input type="text" name="playlist_name" id="form-playlist-name" placeholder="<?php echo htmlspecialchars(t('playlist_name_placeholder')); ?>" required>
             <label style="font-size:0.85em; color:var(--text-muted); display:block; margin-bottom:5px;"><?php echo t('playlist_cover_label'); ?></label>
             <div style="display:flex; align-items:center; gap:15px; margin-bottom:15px;">
-                <div class="playlist-cover playlist-modal-cover-preview" id="playlist-cover-preview-box">🎵<img id="playlist-cover-preview-img" style="display:none;" loading="lazy"></div>
+                <div class="playlist-cover playlist-modal-cover-preview" id="playlist-cover-preview-box"><svg class="ico playlist-cover-ph" aria-hidden="true"><use href="#ico-playlist"></use></svg><img id="playlist-cover-preview-img" style="display:none;" loading="lazy"></div>
                 <input type="file" name="playlist_cover" id="form-playlist-cover" accept="image/png,image/jpeg,image/webp,image/gif" onchange="previewPlaylistCoverFile(this)" style="flex:1;">
             </div>
-            <label style="display:flex; align-items:center; gap:8px; font-size:0.9em; color:var(--text-muted); margin-bottom:15px; cursor:pointer;">
-                <input type="checkbox" name="is_private" id="form-playlist-private" value="1" style="width:auto;">
-                <?php echo t('playlist_private_label'); ?>
-            </label>
+            <?php /* La visibilité se règle dans Partager. Le formulaire renvoie la valeur
+                     actuelle telle quelle : playlist_save réécrit is_private à chaque envoi. */ ?>
+            <input type="hidden" name="is_private" id="form-playlist-private" value="">
             <input type="text" id="playlist-search" placeholder="<?php echo htmlspecialchars(t('playlist_search_placeholder')); ?>" onkeyup="filterPlaylistTracks()" style="margin-bottom:10px;">
             <div style="display:flex; justify-content:space-between; font-size:0.85em; color:var(--text-muted); margin-bottom:10px;">
                 <span><?php echo t('select_tracks_label'); ?></span>

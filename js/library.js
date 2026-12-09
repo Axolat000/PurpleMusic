@@ -120,28 +120,12 @@ function albumLinkHTML(t) {
 // (#browse-list), qui n'ont que leur conteneur/état de pagination de différent.
 function buildTrackRowElement(t, onClick) {
     const safeTitle = escapeHTML(t.title);
-    const safeArtist = escapeHTML(t.artist);
-    const safeGenre = escapeHTML(t.genre || 'Autre');
     const safeCover = escapeHTML(t.cover);
 
-    // Modifier/Supprimer : réservés au déposant et aux admins, comme avant. Ils
-    // passent d'une paire de boutons toujours visibles (deux pilules ✎/✕ sur
-    // chaque ligne, très bruyantes sur une liste de 200 titres) à des boutons
-    // icône révélés au survol/focus, cohérents avec le reste des listes.
-    let editButtons = '';
-    if (t.uploader_id == CURRENT_USER_ID || IS_ADMIN) {
-        editButtons = `
-            <button type="button" class="track-row-btn" aria-label="${escapeHTML(T('btn_edit'))}" title="${escapeHTML(T('btn_edit'))}"
-                    onclick="openEditTrackModal(${Number(t.id)}, ${jsArg(t.title)}, ${jsArg(t.artist)}, ${jsArg(t.genre || 'Autre')}, ${jsArg(t.album)})">
-                <svg class="ico ico-sm"><use href="#ico-edit"></use></svg>
-            </button>
-            <button type="button" class="track-row-btn danger" aria-label="${escapeHTML(T('btn_delete_short'))}" title="${escapeHTML(T('btn_delete_short'))}"
-                    onclick="confirmPostAction('${T('confirm_delete_generic')}', 'delete_track', {track_id: ${t.id}})">
-                <svg class="ico ico-sm"><use href="#ico-trash"></use></svg>
-            </button>
-        `;
-    }
-
+    // Une ligne ne garde que J'aime et le bouton ⋮. Modifier, Supprimer, Ajouter à une
+    // playlist, etc. sont dans le menu (openTrackContextMenu) : le clic droit seul les
+    // rendait introuvables au doigt, et la poubelle sur chaque ligne côtoyait de trop
+    // près le bouton « retirer de la playlist ».
     const isLiked = !!(parseInt(t.is_liked) || 0);
 
     const div = document.createElement('div');
@@ -167,7 +151,10 @@ function buildTrackRowElement(t, onClick) {
                 <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
                 <span class="like-count tabular">${t.like_count || 0}</span>
             </button>
-            ${editButtons}
+            <button type="button" class="track-row-btn track-row-more" aria-label="${escapeHTML(T('pl_more_actions'))}" title="${escapeHTML(T('pl_more_actions'))}"
+                    onclick="openTrackContextMenu(event, ${Number(t.id)})">
+                <svg class="ico ico-sm" aria-hidden="true"><use href="#ico-more"></use></svg>
+            </button>
         </div>
     `;
     return div;
