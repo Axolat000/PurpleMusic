@@ -458,10 +458,10 @@ function authenticate_api_user($db) {
         ];
     }
 
-    // GET conservé pour PurpleLaya (voir commit aed96cc), mais l'en-tête est préférable : une URL
-    // contenant le mot de passe finit dans les journaux Apache et Cloudflare.
-    $username = $_POST['username'] ?? $_SERVER['HTTP_X_PURPLE_USER'] ?? $_GET['username'] ?? '';
-    $password = $_POST['password'] ?? $_SERVER['HTTP_X_PURPLE_PASS'] ?? $_GET['password'] ?? '';
+    // POST uniquement : un mot de passe passé dans l'URL (?password=) finit dans les journaux
+    // Apache et Cloudflare. Les en-têtes X-Purple-User/Pass (aed96cc) ne servaient à aucun client.
+    $username = $_POST['username'] ?? '';
+    $password = $_POST['password'] ?? '';
 
     if (empty($username) || empty($password)) {
         return false;
