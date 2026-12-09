@@ -244,8 +244,14 @@ document.addEventListener('alpine:init', () => {
             // Recommandations : calcul serveur (build_recommendations(), api.php), chargé une fois
             // au démarrage comme le reste de l'accueil -- échec réseau non bloquant, la rangée reste
             // simplement absente (x-if sur .length > 0 dans index.php) plutôt que de casser la page.
-            fetch('api.php?action=recommendations').then(r => r.json()).then(data => {
-                if (Array.isArray(data)) this.recommendedTracks = data;
+            // UN seul calcul : le classement complet sert aussi la rangée (ses 20 premiers sont
+            // exactement le top 20 que renvoie l'appel sans full=1, même plafond par artiste).
+            // Avant, deux appels refaisaient le même calcul serveur à chaque ouverture.
+            fetch('api.php?action=recommendations&full=1').then(r => r.json()).then(data => {
+                if (!Array.isArray(data)) return;
+                this.recommendedTracks = data.slice(0, 20);
+                RECOMMENDED_RANK = new Map(data.map((t, i) => [t.id, i]));
+                if (Alpine.store('ui').sortValue === 'recommended') filterAndSortTracks();
                 // Rangée conditionnée par x-if="recommendedTracks.length > 0" : n'existe dans le DOM
                 // qu'une fois cette affectation faite, donc la mesure doit attendre ce même tick.
                 if (window.Alpine) Alpine.nextTick(refreshHomeRowMarquees);
@@ -264,12 +270,6 @@ document.addEventListener('alpine:init', () => {
             // doit pas retenir l'autre.
             fetch('api.php?action=daily_mixes').then(r => r.json()).then(data => {
                 if (data && data.status === 'success') this.dailyMixes = data.mixes || [];
-            }).catch(e => console.error(e));
-
-            fetch('api.php?action=recommendations&full=1').then(r => r.json()).then(data => {
-                if (!Array.isArray(data)) return;
-                RECOMMENDED_RANK = new Map(data.map((t, i) => [t.id, i]));
-                if (Alpine.store('ui').sortValue === 'recommended') filterAndSortTracks();
             }).catch(e => console.error(e));
             this.themePreset = localStorage.getItem('purpleMusicTheme') || 'violet';
             this.sleepTimerLastMinutes = parseInt(localStorage.getItem('purpleMusicSleepTimerLastMinutes') || '0', 10) || 0;

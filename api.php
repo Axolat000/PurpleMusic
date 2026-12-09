@@ -2,7 +2,11 @@
 // Session PHP (cookie) : permet au site web (même origine) de s'authentifier ici sans renvoyer
 // username+password à chaque appel, voir authenticate_api_user() plus bas -- n'affecte pas l'app
 // Android, qui n'envoie jamais ce cookie et continue donc à s'authentifier par identifiants comme avant.
-session_start();
+// read_and_close : l'API lit la session mais ne l'écrit jamais. Sans ça, le verrou de
+// session était tenu jusqu'à la fin du script -- pendant un stream lent, toutes les
+// autres requêtes du même utilisateur attendaient (mesuré : un like bloqué 7 s), et
+// les appels parallèles d'une même page passaient l'un après l'autre.
+session_start(['read_and_close' => true]);
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
@@ -113,6 +117,7 @@ try {
     purplemusic_migrate_public_profile($db);
     purplemusic_migrate_playlist_collab($db);
     purplemusic_migrate_push($db);
+    purplemusic_migrate_perf($db);
 
 } catch (Exception $e) { die(json_encode(["status" => "error", "message" => "Erreur BDD"])); }
 

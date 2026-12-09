@@ -30,6 +30,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 
 COPY docker/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
+COPY docker/apache-purplemusic.conf /etc/apache2/conf-available/purplemusic.conf
+RUN a2enconf purplemusic
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 

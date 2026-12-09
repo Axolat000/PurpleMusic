@@ -99,6 +99,7 @@ try {
     purplemusic_migrate_public_profile($db);
     purplemusic_migrate_playlist_collab($db);
     purplemusic_migrate_push($db);
+    purplemusic_migrate_perf($db);
 
     // Récupération des paramètres -- avant require_once 'auth.php' : le traitement de l'inscription
     // dans auth.php a besoin de $terms_enabled pour savoir si accept_terms doit être exigé.
@@ -180,6 +181,13 @@ try {
     );
     $tracksStmt->execute([$user_id]);
     $all_tracks = $tracksStmt->fetchAll(PDO::FETCH_ASSOC);
+    // Paroles, forme d'onde et volume sont lus par l'API à la demande (get_lyrics, waveform) :
+    // les embarquer ici alourdissait chaque chargement de page pour rien. Retirés après coup
+    // plutôt que listés dans le SELECT : certaines colonnes n'existent qu'après migration.
+    foreach ($all_tracks as &$tr) {
+        unset($tr['lyrics_synced'], $tr['lyrics_plain'], $tr['lyrics_checked_at'], $tr['waveform'], $tr['loudness'], $tr['peak_amp']);
+    }
+    unset($tr);
     // Playlists privées (is_private=1) : visibles seulement par leur créateur (ou un admin) -- jamais par
     // les autres utilisateurs, contrairement au comportement historique où toutes les playlists de tout
     // le monde étaient publiques par défaut (voir aussi la même règle dans api.php?action=playlists).
