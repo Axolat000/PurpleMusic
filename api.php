@@ -128,8 +128,7 @@ $baseUrl = (isset($_SERVER['HTTPS']) ? "https" : "http") . "://$_SERVER[HTTP_HOS
 define('MAX_AUDIO_SIZE',  100 * 1024 * 1024); // 100 Mo
 define('MAX_IMAGE_SIZE',    5 * 1024 * 1024); // 5 Mo
 define('MAX_FIELD_LENGTH', 200);              // longueur max des champs texte
-define('LOGIN_MAX_ATTEMPTS', 10);             // tentatives max sur 15 min
-define('LOGIN_WINDOW', 900);                  // fenêtre de 15 minutes (secondes)
+// LOGIN_MAX_ATTEMPTS / LOGIN_WINDOW : voir ratelimit.php (partagé avec le site web).
 
 
 require_once __DIR__ . '/api/helpers.php';

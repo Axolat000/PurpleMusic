@@ -7,26 +7,7 @@ function terms_are_enabled($db) {
     return $stmt->fetchColumn() === '1';
 }
 
-function check_rate_limit($db) {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-    $now = time();
-    $window = $now - LOGIN_WINDOW;
-
-    // Nettoyer les anciennes entrées
-    $db->prepare("DELETE FROM login_attempts WHERE attempt_time < ?")->execute([$window]);
-
-    // Compter les tentatives récentes pour cette IP
-    $stmt = $db->prepare("SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND attempt_time >= ?");
-    $stmt->execute([$ip, $window]);
-    $count = (int)$stmt->fetchColumn();
-
-    return $count < LOGIN_MAX_ATTEMPTS;
-}
-
-function record_login_attempt($db) {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-    $db->prepare("INSERT INTO login_attempts (ip, attempt_time) VALUES (?, ?)")->execute([$ip, time()]);
-}
+require_once __DIR__ . '/../ratelimit.php';
 
 // --- SÉCURITÉ : Validation et nettoyage des champs texte (stockage brut en BDD, l'échappement XSS se fait au rendu) ---
 function sanitize_text($value, $max_length = MAX_FIELD_LENGTH) {
@@ -464,19 +445,32 @@ function authenticate_api_user($db) {
                 return false;
             }
         }
+        // Relu en base et non pris dans $_SESSION (figé au login) : un admin rétrogradé ou un compte
+        // supprimé gardait sinon ses droits API jusqu'à l'expiration de sa session.
+        $stmt = $db->prepare("SELECT id, username, is_admin FROM users WHERE id = ?");
+        $stmt->execute([$_SESSION['user_id']]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$user) return false;
         return [
-            'id' => $_SESSION['user_id'],
-            'username' => $_SESSION['username'] ?? '',
-            'is_admin' => !empty($_SESSION['is_admin'])
+            'id' => $user['id'],
+            'username' => $user['username'],
+            'is_admin' => $user['is_admin'] == 1
         ];
     }
 
-    $username = $_POST['username'] ?? $_SERVER['HTTP_X_PURPLE_USER'] ?? $_GET['username'] ?? '';
-    $password = $_POST['password'] ?? $_SERVER['HTTP_X_PURPLE_PASS'] ?? $_GET['password'] ?? '';
+    // POST uniquement : un mot de passe passé dans l'URL (?password=) finit dans les journaux
+    // Apache et Cloudflare. Les en-têtes X-Purple-User/Pass (aed96cc) ne servaient à aucun client.
+    $username = $_POST['username'] ?? '';
+    $password = $_POST['password'] ?? '';
 
     if (empty($username) || empty($password)) {
         return false;
     }
+
+    // Toute action accepte des identifiants : la limite doit donc s'appliquer ici, pas seulement
+    // sur action=login, sinon n'importe quelle action servait de brute-force illimité. Seuls les
+    // ÉCHECS sont comptés : les apps renvoient leurs identifiants à chaque requête.
+    if (!check_rate_limit($db)) return false;
 
     $stmt = $db->prepare("SELECT id, username, password, is_admin FROM users WHERE username = ?");
     $stmt->execute([$username]);
@@ -489,6 +483,7 @@ function authenticate_api_user($db) {
             'is_admin' => (isset($user['is_admin']) && $user['is_admin'] == 1)
         ];
     }
+    record_login_attempt($db);
     return false;
 }
 

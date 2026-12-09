@@ -7,8 +7,8 @@ switch ($action) {
             echo json_encode(["status" => "error", "message" => "Trop de tentatives. Réessayez dans 15 minutes."]);
             exit;
         }
-        record_login_attempt($db);
-
+        // Les échecs sont comptés par authenticate_api_user() lui-même. Compter aussi les succès
+        // ici bloquait les vrais utilisateurs (IP partagée derrière le proxy, voir client_ip()).
         $auth = authenticate_api_user($db);
         if ($auth) {
             // terms_accepted/terms_url : présents uniquement si l'admin a activé les CGU sur cette instance
@@ -29,7 +29,15 @@ switch ($action) {
         break;
 
     case 'register':
-        $u = $_POST['username'] ?? ''; $p = $_POST['password'] ?? '';
+        // Sans limite, l'inscription permettait de créer des comptes en masse.
+        if (!check_rate_limit($db, 'register')) {
+            http_response_code(429);
+            echo json_encode(["status" => "error", "message" => "Trop de tentatives. Réessayez dans 15 minutes."]);
+            exit;
+        }
+        record_login_attempt($db, 'register');
+
+        $u = trim((string) ($_POST['username'] ?? '')); $p = $_POST['password'] ?? '';
         if(empty($u) || empty($p)) { echo json_encode(["status" => "error", "message" => "Données manquantes"]); exit; }
 
         // --- SÉCURITÉ : Validation longueur username/password ---
@@ -45,7 +53,8 @@ switch ($action) {
         // étaient activées au moment de l'inscription -- si elles sont activées plus tard par un admin,
         // ce compte n'a jamais rien accepté et doit être bloqué comme un compte pré-existant.
         $termsAcceptedAt = !empty($_POST['accept_terms']) ? time() : null;
-        $u = htmlspecialchars(trim($u), ENT_QUOTES, 'UTF-8');
+        // Stocké brut, comme l'inscription web : l'échappement se fait au rendu. L'ancien
+        // htmlspecialchars() ici enregistrait "A&B" sous "A&amp;B" pour les seuls comptes Android.
         try {
             $db->prepare("INSERT INTO users (username, password, terms_accepted_at) VALUES (?, ?, ?)")->execute([$u, password_hash($p, PASSWORD_DEFAULT), $termsAcceptedAt]);
             echo json_encode(["status" => "success"]);

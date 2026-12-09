@@ -1,11 +1,15 @@
 <?php
 // --- SECURE AUTHENTICATION ---
+// Limites comptées en base par IP (ratelimit.php), et non plus en session : sans cookie, la limite
+// par session ne s'appliquait jamais.
+require_once __DIR__ . '/ratelimit.php';
 
 if (isset($_POST['register'])) {
-    if (!checkRateLimit('register', 30)) {
+    if (!check_rate_limit($db, 'register')) {
         $error = t('err_please_wait');
     } else {
-        $regUsername = (string)($_POST['username'] ?? '');
+        record_login_attempt($db, 'register');
+        $regUsername = trim((string)($_POST['username'] ?? ''));
         $regPassword = (string)($_POST['password'] ?? '');
         // confirm_password n'existe que depuis le formulaire web (voir index.php / authForm() dans app.js) : on ne
         // l'exige donc que si envoyé, pour rester rétro-compatible avec tout appelant qui ne le fournirait pas.
@@ -14,7 +18,7 @@ if (isset($_POST['register'])) {
         // accept_terms n'existe que depuis le formulaire web (case à cocher, voir index.php / authForm()
         // dans app.js) -- absent = pas d'acceptation, refusé, même règle que côté API pour Android
         // (voir case 'register' dans api/auth.php, qui exige le même champ).
-        if (trim($regUsername) === '') {
+        if ($regUsername === '' || mb_strlen($regUsername) > 50) {
             $error = t('err_username_required');
         } elseif ($regConfirmPassword !== null && $regConfirmPassword !== $regPassword) {
             $error = t('err_password_mismatch');
@@ -42,11 +46,11 @@ if (isset($_POST['register'])) {
 }
 
 if (isset($_POST['login'])) {
-    if (!checkRateLimit('login', 2)) {
+    if (!check_rate_limit($db)) {
         $error = t('err_please_wait');
     } else {
         $stmt = $db->prepare("SELECT * FROM users WHERE username = ?");
-        $stmt->execute([$_POST['username']]);
+        $stmt->execute([(string)($_POST['username'] ?? '')]);
         $u = $stmt->fetch();
         if ($u && password_verify($_POST['password'], $u['password'])) {
             session_regenerate_id(true);
@@ -56,6 +60,7 @@ if (isset($_POST['login'])) {
             header("Location: " . $_SERVER['PHP_SELF']);
             exit;
         } else {
+            record_login_attempt($db);
             $error = t('err_invalid_credentials');
         }
     }
@@ -75,5 +80,10 @@ if ($user_id) {
     $stmtAdmin = $db->prepare("SELECT is_admin FROM users WHERE id = ?");
     $stmtAdmin->execute([$user_id]);
     $isAdminCol = $stmtAdmin->fetchColumn();
+    if ($isAdminCol === false) {
+        // Compte supprimé depuis la connexion : la session ne doit plus ouvrir l'app.
+        session_destroy();
+        $user_id = $username = null;
+    }
     $is_admin = ($isAdminCol == 1);
 }
