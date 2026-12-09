@@ -6,6 +6,7 @@
         const ALL_MUSIC_DATA = <?php echo json_encode($all_tracks, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
         const ALL_PLAYLISTS_DATA = <?php echo json_encode($all_playlists, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
         const CURRENT_USER_ID = <?php echo json_encode($user_id); ?>;
+        const CURRENT_USERNAME = <?php echo json_encode($username, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
         const IS_ADMIN = <?php echo json_encode($is_admin); ?>;
         const CSRF_TOKEN = <?php echo json_encode($csrf_token); ?>;
         const TERMS_ENABLED = <?php echo json_encode($terms_enabled); ?>;

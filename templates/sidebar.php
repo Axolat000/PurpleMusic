@@ -76,7 +76,7 @@
     <!-- Actions : séparées de la navigation de contenu ci-dessus (elles n'amènent
          pas sur une page, elles ouvrent une modale ou terminent la session). -->
     <div class="sidebar-actions">
-        <button type="button" class="sidebar-link sidebar-action" @click="openCreateModal()">
+        <button type="button" class="sidebar-link sidebar-action" @click="createPlaylist()">
             <svg class="ico" aria-hidden="true"><use href="#ico-playlist-add"></use></svg>
             <span class="sidebar-link-label"><?php echo t('btn_create_playlist'); ?></span>
         </button>

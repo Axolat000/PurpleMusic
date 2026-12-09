@@ -1,7 +1,7 @@
 /* --- Admin Panel : tableau de gestion des utilisateurs --- */
 .admin-user-table-wrap { overflow-x: auto; background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 20px; }
 .admin-user-table { width: 100%; border-collapse: collapse; min-width: 480px; }
-.admin-user-table th { text-align: left; font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); padding: 16px 20px; border-bottom: 1px solid var(--border-color); }
+.admin-user-table th { text-align: left; font-size: 0.8em; color: var(--text-muted); padding: 16px 20px; border-bottom: 1px solid var(--border-color); }
 .admin-user-table td { padding: 14px 20px; border-bottom: 1px solid var(--tint-1); vertical-align: middle; }
 .admin-user-table tr:last-child td { border-bottom: none; }
 .admin-user-you-badge { color: var(--accent); font-size: 0.85em; margin-left: 4px; }
@@ -68,6 +68,19 @@
    (rangées de pochettes, grilles) a besoin de place ; la navigation repasse par
    l'en-tête + la barre d'onglets du bas, comme sur mobile. Séparé du palier 768px
    qui, lui, réorganise le lecteur et les panneaux. */
+/* Lecteur centré sur la colonne de contenu, pas sur la fenêtre : centré sur la
+   fenêtre, il passait par-dessus le bas de la barre latérale (Paramètres,
+   Déconnexion) entre ~900 et ~1300 px de large. */
+@media (min-width: 901px) {
+    body { --main-left: var(--sidebar-w); }
+    body:has(#app-sidebar.collapsed),
+    html.sidebar-collapsed-preload body:not(:has(#app-sidebar:not(.collapsed))) { --main-left: var(--sidebar-w-collapsed); }
+    #player-bar {
+        left: calc(var(--main-left) + (100% - var(--main-left)) / 2);
+        width: calc(100% - var(--main-left) - 2 * var(--space-6));
+    }
+}
+
 @media (max-width: 900px) {
     #app-sidebar { display: none; }
     .app-main, .app-shell:has(#app-sidebar.collapsed) .app-main { margin-left: 0; }
@@ -92,19 +105,29 @@
 }
 
 @media (max-width: 768px) {
-    body { padding-bottom: 240px; }
+    body { padding-bottom: 160px; }
     main { width: 100%; box-sizing: border-box; }
     /* Le tri prend trop de place à côté de la recherche sur un écran étroit :
        il reste accessible via le menu de tri de la bibliothèque. */
     .topbar-sort { display: none !important; }
     .entity-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--space-4); }
     .track-item { padding: 12px 10px; gap: 12px; }
-    #player-bar { width: calc(100% - 20px); max-width: 100%; bottom: 80px; left: 50%; transform: translateX(-50%); border-radius: 16px; flex-direction: column; padding: 12px 15px; box-sizing: border-box; height: auto; background: var(--player-bg); border: 1px solid var(--tint-2); }
-    .player-info { width: 100%; justify-content: flex-start; margin-bottom: 5px; }
-    .progress-container { width: 100%; margin: 8px 0 12px 0; }
-    .controls { width: 100%; justify-content: space-between; gap: 0; padding: 0 10px; box-sizing: border-box; }
+    /* Deux playlists par ligne, comme les autres grilles : une seule carte pleine
+       largeur par écran obligeait à faire défiler pour en voir trois. */
+    .playlist-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-3); }
+    .playlist-detail-ident { align-items: flex-start; gap: var(--space-5); }
+    .playlist-detail-cover { width: 140px; height: 140px; }
+    /* Mini-lecteur sur une ligne : pochette + titre, lecture, suivant, et la
+       progression en filet dessous. Il prenait un quart de l'écran au repos ;
+       aléatoire, précédent et boucle restent dans le lecteur plein écran. */
+    #player-bar { width: calc(100% - 16px); max-width: 100%; bottom: 78px; left: 50%; transform: translateX(-50%); border-radius: 14px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); padding: 8px 10px 0; box-sizing: border-box; height: auto; background: var(--player-bg); border: 1px solid var(--tint-2); overflow: hidden; }
+    .player-info { flex: 1; min-width: 0; width: auto; justify-content: flex-start; margin: 0; }
+    #player-bar .controls { width: auto; gap: 0; padding: 0; }
+    #player-bar .pm-btn-shuffle, #player-bar .pm-btn-prev, #player-bar .pm-btn-loop { display: none; }
+    #player-bar .progress-container { order: 3; flex-basis: 100%; margin: 8px -10px 0; width: auto; }
+    #player-bar .pm-time-row { display: none; }
     .control-btn { padding: 5px; }
-    #masterPlay { width: 45px; height: 45px; }
+    #masterPlay { width: 40px; height: 40px; }
     #player-bar .vol-flyout-anchor { display: none; }
     /* Panneau latéral desktop uniquement — sur mobile les paroles passent par le lecteur plein écran. */
     #player-bar #lyricsBarBtn { display: none; }

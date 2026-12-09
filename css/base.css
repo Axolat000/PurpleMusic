@@ -124,7 +124,7 @@ html.sidebar-collapsed-preload #app-sidebar .sidebar-edge-toggle-ico {
     width: 32px; height: 32px; flex-shrink: 0;
     display: grid; place-content: center;
     border-radius: var(--radius-sm);
-    background: linear-gradient(135deg, var(--primary), var(--accent));
+    background: var(--primary);
     color: #fff;
     font-weight: var(--weight-black);
     font-size: var(--text-md);
@@ -159,8 +159,6 @@ html.sidebar-collapsed-preload #app-sidebar .sidebar-edge-toggle-ico {
     margin: var(--space-4) var(--space-3) var(--space-2);
     font-size: var(--text-2xs);
     font-weight: var(--weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: var(--tracking-caps);
     color: var(--text-muted);
     opacity: 0.75;
     overflow: hidden;
@@ -251,7 +249,7 @@ html.sidebar-collapsed-preload #app-sidebar .sidebar-edge-toggle-ico {
     box-shadow: var(--elev-3);
     backdrop-filter: blur(20px);
 }
-.search-recent-head { display: flex; justify-content: space-between; align-items: center; padding: var(--space-2) var(--space-3); font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--text-muted); }
+.search-recent-head { display: flex; justify-content: space-between; align-items: center; padding: var(--space-2) var(--space-3); font-size: var(--text-2xs); color: var(--text-muted); }
 .search-recent-head button { background: none; border: none; color: var(--accent); font-size: var(--text-2xs); cursor: pointer; text-transform: none; letter-spacing: 0; }
 .search-recent-item { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3); background: none; border: none; border-radius: var(--radius-sm); color: var(--text); font-family: inherit; font-size: var(--text-base); text-align: left; cursor: pointer; }
 .search-recent-item:hover { background: var(--tint-2); }
@@ -275,7 +273,7 @@ html.sidebar-collapsed-preload #app-sidebar .sidebar-edge-toggle-ico {
 
 .btn { padding:10px 20px; border-radius: var(--radius-full); border:none; cursor:pointer; font-weight:700; transition: all 0.2s ease; text-decoration: none; display: inline-flex; align-items: center; font-size: 0.9em; white-space: nowrap; justify-content: center; }
 .btn:active { transform: scale(0.96); }
-.btn-primary { background: var(--primary); color: white; box-shadow: 0 4px 15px rgba(142, 68, 173, 0.3); }
+.btn-primary { background: var(--primary); color: white; }
 .btn-primary:hover { background: #9b59b6; }
 .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--accent); }
 .btn-outline:hover { background: rgba(142, 68, 173, 0.1); }
@@ -300,7 +298,7 @@ html.sidebar-collapsed-preload #app-sidebar .sidebar-edge-toggle-ico {
    pour toutes les vues) — <main> n'est plus qu'un conteneur de section. */
 main { display: block; }
 .controls-container { margin-bottom: var(--space-6); }
-.section-title { border-left: 3px solid var(--primary); padding-left: var(--space-3); margin-bottom: var(--space-5); font-size: var(--text-xl); font-weight: var(--weight-bold); letter-spacing: var(--tracking-tight); border-radius: 2px; }
+.section-title { margin-bottom: var(--space-5); font-size: var(--text-xl); font-weight: var(--weight-bold); letter-spacing: var(--tracking-tight); }
 .btn-sm { padding: var(--space-2) var(--space-4); font-size: var(--text-sm); }
 .btn .ico { width: 18px; height: 18px; margin-right: var(--space-2); }
 
@@ -370,6 +368,9 @@ main { display: block; }
     transition: opacity var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 .track-item:hover .track-row-btn, .track-row-btn:focus-visible { opacity: 1; }
+/* Au doigt il n'y a pas de survol : le bouton ⋮ (seule entrée vers « Ajouter à une
+   playlist » sur mobile) et le retrait d'une playlist restent visibles. */
+@media (hover: none) { .track-row-btn { opacity: 1; } }
 .track-row-btn:hover { background: var(--tint-3); color: var(--text); }
 .track-row-btn.danger:hover { color: var(--danger); }
 
@@ -423,21 +424,21 @@ main { display: block; }
 .home-track-card-artist { cursor: pointer; }
 .home-track-card-artist:hover { color: var(--accent); text-decoration: underline; }
 
-/* Cover de playlist (image réelle si définie, sinon fallback dégradé + icône musicale) — réutilisée dans la
-   rangée d'accueil "Tes Mixs", la grille "Mixes" et l'en-tête du détail de playlist. */
-.playlist-cover { position: relative; width: 100%; aspect-ratio: 1/1; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 2em; background: linear-gradient(135deg, var(--primary), var(--accent)); box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+/* Pochette de playlist (image, mosaïque de 4 ou icône) : rangée de l'accueil, bibliothèque, détail.
+   Rendue par playlist_cover_markup() (templates/playlist-card.php). */
+.playlist-cover { position: relative; width: 100%; aspect-ratio: 1/1; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 2em; background: var(--tint-2); color: var(--text-muted); }
 .playlist-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; margin: 0; border-radius: 0; box-shadow: none; }
 .home-track-card .playlist-cover { margin-bottom: 8px; }
 
 /* align-items: start (pas le stretch par défaut d'une grille) : sinon chaque carte est étirée à la hauteur
    de la plus haute ligne, ce qui laisse un vide sous le bouton "Voir le mix" des cartes dont le titre tient
    sur moins de lignes que sa voisine — vécu en prod avec des titres de longueurs très différentes. */
-.playlist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px; align-items: start; }
-.playlist-card { background: var(--bg-panel); border-radius: 18px; padding: 14px; border: 1px solid rgba(61, 43, 86, 0.5); transition: transform 0.3s, box-shadow 0.3s; }
-.playlist-card:hover { transform: translateY(-5px); box-shadow: 0 15px 30px rgba(0,0,0,0.4); border-color: var(--primary); }
-.playlist-card .playlist-cover { border-radius: 12px; margin-bottom: 12px; font-size: 1.6em; }
+.playlist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-6) var(--space-5); align-items: start; }
+.playlist-card { cursor: pointer; min-width: 0; }
+.playlist-card .playlist-cover { border-radius: var(--radius-md); }
+.playlist-card:hover .playlist-cover img { filter: brightness(0.8); }
 
-.playlist-detail-cover { width: 90px; height: 90px; flex-shrink: 0; border-radius: 16px; }
+.playlist-detail-cover { width: 200px; height: 200px; flex-shrink: 0; border-radius: var(--radius-lg); }
 .playlist-modal-cover-preview { width: 70px; height: 70px; flex-shrink: 0; border-radius: 14px; }
 
 #queue-panel {

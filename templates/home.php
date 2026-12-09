@@ -9,6 +9,7 @@
  * supérieure collante (templates/topbar.php) pour rester accessible depuis tous
  * les écrans.
  */
+require_once __DIR__ . '/playlist-card.php';
 
 /**
  * Rangée horizontale de découverte ("Netflix row").
@@ -45,7 +46,7 @@ function home_row(string $storeKey, string $title, string $keyPrefix, ?string $s
                     <template x-for="(p, i) in $store.ui.<?php echo $storeKey; ?>" :key="'<?php echo $keyPrefix; ?>-' + p.id">
                         <article class="home-track-card fade-in-row" :style="'--i:' + i" @click="openPlaylistDetail(p.id)"
                                  @contextmenu.prevent="openPlaylistContextMenu($event, p)">
-                            <div class="playlist-cover">🎵<img x-show="p.cover" :src="'covers/' + p.cover" loading="lazy" alt="" @error="$event.target.remove()"></div>
+                            <?php playlist_cover_markup('playlistCovers(p)'); ?>
                             <div class="marquee-wrap home-track-card-title"><span x-text="p.name"></span></div>
                             <div class="home-track-card-sub" x-text="p.username"></div>
                         </article>

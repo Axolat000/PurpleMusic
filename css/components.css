@@ -180,7 +180,7 @@ input[type="text"]:focus, input[type="password"]:focus, input[type="email"]:focu
    seule ligne aux largeurs mobile étroites (ex: 375px) -- sans wrap le 3e bouton débordait hors écran au
    lieu de passer à la ligne. */
 .fp-lyrics-toggle-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; padding: 0 10px; }
-.fp-lyrics-btn { display: flex; align-items: center; gap: 8px; background: var(--tint-2); border: none; color: var(--fg-mid); padding: 10px 22px; border-radius: 999px; font-weight: 700; font-size: 0.8em; letter-spacing: 0.5px; text-transform: uppercase; cursor: pointer; transition: background 0.2s, color 0.2s; }
+.fp-lyrics-btn { display: flex; align-items: center; gap: 8px; background: var(--tint-2); border: none; color: var(--fg-mid); padding: 10px 22px; border-radius: 999px; font-weight: 700; font-size: 0.8em; cursor: pointer; transition: background 0.2s, color 0.2s; }
 .fp-lyrics-btn svg { width: 18px; height: 18px; fill: currentColor; }
 .fp-lyrics-btn.active { background: var(--primary); color: white; }
 .fp-lyrics-btn:active { transform: scale(0.96); }

@@ -149,7 +149,7 @@ require_once __DIR__ . '/api/helpers.php';
 $actionDomains = [
     'auth' => ['login', 'register', 'change_password', 'admin_reset_password', 'accept_terms'],
     'tracks' => ['list', 'increment_play', 'stream', 'cover', 'upload', 'edit_track', 'delete_track'],
-    'playlists' => ['playlists', 'playlist_create', 'playlist_mod', 'delete_playlist', 'playlist_save', 'get_playlist_tracks', 'playlist_reorder', 'playlist_toggle_visibility', 'playlist_share', 'playlist_generate', 'playlist_collab_list', 'playlist_collab_add', 'playlist_collab_remove'],
+    'playlists' => ['playlists', 'playlist_create', 'playlist_mod', 'delete_playlist', 'playlist_save', 'get_playlist_tracks', 'playlist_reorder', 'playlist_toggle_visibility', 'playlist_visibility', 'playlist_share', 'playlist_generate', 'playlist_collab_list', 'playlist_collab_add', 'playlist_collab_remove'],
     'likes_recommendations' => ['report_listen', 'toggle_like', 'my_likes', 'recommendations'],
     'stats' => ['stats', 'server_top', 'profile_visibility', 'public_profiles', 'public_profile'],
     'bio' => ['artist_bio'],
