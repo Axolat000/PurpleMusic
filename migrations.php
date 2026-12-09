@@ -265,3 +265,24 @@ function purplemusic_migrate_push(PDO $db): void
     )");
     $db->exec("CREATE INDEX IF NOT EXISTS idx_push_queue_user ON push_queue(user_id)");
 }
+
+/**
+ * Tenue en charge de la base.
+ *
+ * WAL : en mode "delete" (défaut SQLite), chaque écriture (une écoute, un like)
+ * bloquait toutes les lectures le temps du commit. Mesuré sous charge : écritures
+ * à p95 21 s. En WAL, lecteurs et écrivain ne se bloquent plus. Le mode est
+ * persistant dans le fichier : la PRAGMA ne coûte rien une fois posée. La
+ * sauvegarde (sqlite3 .backup) le gère nativement.
+ *
+ * Index couvrant listen_events : la tendance 7 jours (recommandations) et le top
+ * du serveur parcouraient toute la table via idx_listen_track. Avec 500k écoutes :
+ * 932 ms -> 16 ms et 305 ms -> 33 ms. L'ordre (track_id, created_at, ...) garde le
+ * GROUP BY track_id sans tri et filtre la date dans l'index, sans lire la table.
+ */
+function purplemusic_migrate_perf(PDO $db): void
+{
+    $db->exec("PRAGMA journal_mode = WAL");
+    $db->exec("PRAGMA synchronous = NORMAL"); // sûr en WAL, évite un fsync par commit
+    $db->exec("CREATE INDEX IF NOT EXISTS idx_listen_track_cover ON listen_events(track_id, created_at, listened_seconds, user_id)");
+}

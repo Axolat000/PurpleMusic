@@ -30,8 +30,10 @@ document.addEventListener('alpine:init', () => {
         creating: false,
         _timer: null,
 
+        // Aperçu à l'ouverture de la fenêtre, pas au chargement de la page : le composant
+        // existe dans le DOM pour tout le monde, l'aperçu partait donc à chaque visite.
         init() {
-            this.preview();
+            this.$watch('$store.ui.activeModal', m => { if (m === 'playlistGenerateModal') this.preview(); });
         },
 
         // Genres proposés en autocomplétion, dérivés de la bibliothèque déjà
